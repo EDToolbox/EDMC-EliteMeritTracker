@@ -1,7 +1,8 @@
 import tkinter as tk
+from tkinter import ttk
 import myNotebook as nb
-from pluginConfig import configPlugin
-from log import logger, plugin_name
+from emt_core.config import configPlugin
+from emt_core.logging import logger, plugin_name
 
 # Simple duplicate scanner that shows results in config window
 def scan_for_duplicates(days, result_text_widget):
@@ -21,8 +22,9 @@ def scan_for_duplicates(days, result_text_widget):
             try:
                 update_result("🔍 Scanning...")
                 
-                # Open debug file
-                debug_file_path = os.path.join(os.path.dirname(__file__), "debug_scan.txt")
+                # Open debug file in plugin root
+                plugin_dir = os.path.dirname(os.path.dirname(__file__))
+                debug_file_path = os.path.join(plugin_dir, "debug_scan.txt")
                 with open(debug_file_path, 'w', encoding='utf-8') as debug_file:
                     debug_file.write("=== Duplicate Scanner Debug Log ===\n")
                     debug_file.write(f"Scan started: {datetime.now()}\n")
@@ -124,7 +126,7 @@ def scan_for_duplicates(days, result_text_widget):
                                                     time_diff = abs((dt1 - dt2).total_seconds())
                                                     if time_diff <= 3.0:
                                                         is_duplicate = True
-                                                except:
+                                                except (ValueError, TypeError):
                                                     pass
                                         
                                         if is_duplicate:
@@ -177,7 +179,7 @@ def scan_for_duplicates(days, result_text_widget):
                 try:
                     with open(debug_file_path, 'a', encoding='utf-8') as debug_file:
                         debug_file.write(f"ERROR: {str(e)}\n")
-                except:
+                except (IOError, OSError):
                     pass
         
         # Start scan in thread
@@ -190,7 +192,6 @@ def scan_for_duplicates(days, result_text_widget):
 def create_config_frame(parent, nb):
     config_frame = nb.Frame(parent)
     config_frame.columnconfigure(1, weight=1)
-    config_frame.grid(sticky=tk.EW)
 
     row = 0
     def next_config_row():
@@ -205,10 +206,10 @@ def create_config_frame(parent, nb):
 
     nb.Label(
         config_frame,
-        text="@MeritsValue, @System, @CPOpposition, @CPControlling"
+        text="@MeritsValue, @System, @SystemStatus, @CPOpposition, @CPControlling"
     ).grid(row=next_config_row(), column=0, sticky="w", padx=5, pady=5)
     #logger.warning(f"config {configPlugin.copyText}")
-    nb.Entry(
+    ttk.Entry(
         config_frame,
         textvariable=configPlugin.copyText,
         width=50
@@ -218,7 +219,7 @@ def create_config_frame(parent, nb):
 
     nb.Label(config_frame, text="Discord webhook URL").grid(row=next_config_row(), column=0, sticky="w", padx=5, pady=5)
 
-    nb.Entry(
+    ttk.Entry(
         config_frame,
         textvariable=configPlugin.discordHook,
         width=50
@@ -228,6 +229,12 @@ def create_config_frame(parent, nb):
         config_frame,
         text="Report merits from source system to Discord on FSDJump",
         variable=configPlugin.reportOnFSDJump
+    ).grid(row=next_config_row(), columnspan=2, sticky=tk.W)
+
+    nb.Checkbutton(
+        config_frame,
+        text="Hide PowerPlay stats (Power, Rank, Total Merits) from main UI",
+        variable=configPlugin.hide_stats
     ).grid(row=next_config_row(), columnspan=2, sticky=tk.W)
 
     nb.Label(config_frame, text="").grid(row=next_config_row(), column=0, sticky="w", padx=5, pady=5)
@@ -276,9 +283,63 @@ def create_config_frame(parent, nb):
 
     nb.Label(config_frame, text="").grid(row=next_config_row(), column=0, sticky="w", padx=5, pady=5)
 
+    # Beta Update Section
+    nb.Label(config_frame, text="Beta Updates", font=("TkDefaultFont", 9, "bold")).grid(row=next_config_row(), column=0, sticky="w", padx=5, pady=(10, 5))
+
+    beta_frame = nb.Frame(config_frame)
+    beta_frame.grid(row=next_config_row(), column=0, columnspan=2, sticky="we", padx=5, pady=5)
+
+    # Status label
+    beta_status_label = nb.Label(beta_frame, text="")
+    beta_status_label.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 5))
+
+    def update_beta_status():
+        if configPlugin.beta:
+            beta_status_label.config(text="Currently running: Beta version")
+        else:
+            beta_status_label.config(text="Currently running: Stable release")
+
+    update_beta_status()
+
+    def on_update_to_beta():
+        from load import update_to_prerelease, check_prerelease_available
+        prerelease = check_prerelease_available()
+        if prerelease:
+            if update_to_prerelease():
+                beta_status_label.config(text=f"Beta {prerelease} installed! Restart EDMC.")
+                update_beta_status()
+        else:
+            beta_status_label.config(text="No pre-release available")
+
+    def on_revert_to_release():
+        from load import revert_to_release
+        if revert_to_release():
+            beta_status_label.config(text="Reverted to stable! Restart EDMC.")
+            update_beta_status()
+
+    # Show different buttons based on current state
+    if not configPlugin.beta:
+        nb.Button(
+            beta_frame,
+            text="Update to Pre-Release",
+            command=on_update_to_beta
+        ).grid(row=1, column=0, padx=(0, 10), sticky="w")
+    else:
+        nb.Button(
+            beta_frame,
+            text="Revert to Latest Release",
+            command=on_revert_to_release
+        ).grid(row=1, column=0, padx=(0, 10), sticky="w")
+
+    nb.Label(config_frame, text="").grid(row=next_config_row(), column=0, sticky="w", padx=5, pady=5)
+
+    # Version label with beta indicator
+    version_text = f"Version {configPlugin.version}"
+    if configPlugin.beta:
+        version_text += " (Beta)"
     nb.Label(
         config_frame,
-        text=f"Version {configPlugin.version}"
+        text=version_text
     ).grid(row=next_config_row(), column=0, sticky="w", padx=5, pady=5)
 
     return config_frame

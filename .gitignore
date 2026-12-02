@@ -12,10 +12,23 @@
 
 # Claude Instructions (AI optimization notes)
 claude-instruction.md
+who-am-i.md
+.claude/
+
+# User data (JSON files stored locally)
+
+# System game data (too large for git, distributed via releases)
+system_data/systems-game-data.json
+system_data/systems-game-data.json.gz
 
 #Visual Studio
 .vs/*
+htmlcov
+/debug
+/test
 
+# Claude Code temporary directories
+tmpclaude-*
 
 # Local History for Visual Studio Code
 .history/
@@ -89,13 +102,13 @@ cover/
 # Translations
 *.mo
 *.pot
-
+nul
 # Django stuff:
 *.log
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
-
+*.json.backup
 # Flask stuff:
 instance/
 .webassets-cache
@@ -205,3 +218,15 @@ poetry.toml
 pyrightconfig.json
 
 # End of https://www.toptal.com/developers/gitignore/api/python
+
+# Written at runtime by _cleanup_legacy_files, which moves pre-refactor folders
+# out of the way on an upgrading install. The copy that used to be committed
+# here was the pre-refactor code itself - a museum, and 17 files the plugin
+# registry would ask about under "bundle only what you need".
+backup_legacy/
+
+# Working notes, not part of the plugin: the implementation plan and the
+# handover that goes with it. Both are deliberately local - the CHANGELOG is
+# where anything worth keeping ends up.
+plan/
+HANDOVER.md
